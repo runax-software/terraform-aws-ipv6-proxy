@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2.0
+
+### Features
+
+- Bring your own network: set `vpc_id` and `subnet_ids` (one subnet per node) and the module creates no VPC, internet gateway, subnet or route table, and leaves the VPC's default security group alone. The per-node security group, ENI with its delegated IPv6 `/80` prefix and instance are unchanged. Both inputs default to `null`, which keeps the module's own network.
+- A plan fails, naming the input, when only one of `vpc_id` and `subnet_ids` is set, when `length(subnet_ids)` differs from `instance_count`, or when the VPC or a subnet has no IPv6 CIDR block.
+- `vpc_id`, `vpc_ipv6_cidr_block` and `subnet_ids` outputs describe whichever network the nodes are in.
+
+### Upgrade notes
+
+- The VPC, the internet gateway and the default security group are now `count`-indexed (`aws_vpc.this[0]` and so on). `moved` blocks carry an existing deployment's state to the new addresses, so a plan with the defaults shows no changes.
+
 ## v1.1.0
 
 ### Features

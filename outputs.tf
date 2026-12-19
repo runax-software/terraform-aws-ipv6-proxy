@@ -1,16 +1,16 @@
 output "vpc_id" {
-  description = "VPC ID."
-  value       = aws_vpc.this.id
+  description = "VPC ID: the module's own VPC, or vpc_id when the caller brought the network."
+  value       = local.vpc_id
 }
 
 output "vpc_ipv6_cidr_block" {
-  description = "Assigned IPv6 CIDR block for the VPC."
-  value       = aws_vpc.this.ipv6_cidr_block
+  description = "IPv6 CIDR block of that VPC."
+  value       = local.vpc_ipv6_cidr_block
 }
 
 output "subnet_ids" {
-  description = "IDs of the per-instance subnets."
-  value       = aws_subnet.this[*].id
+  description = "IDs of the per-instance subnets: the module's own, or subnet_ids as given."
+  value       = local.subnet_ids
 }
 
 output "security_group_ids" {

@@ -13,9 +13,44 @@ variable "instance_count" {
 }
 
 variable "ipv4_cidr" {
-  description = "IPv4 CIDR block for the VPC."
+  description = "IPv4 CIDR block for the VPC the module creates. Ignored when vpc_id is set."
   type        = string
   default     = "10.10.0.0/16"
+}
+
+# Bring your own network (optional). Both null, the default, keeps the module's
+# own VPC, internet gateway, subnets and route tables.
+variable "vpc_id" {
+  description = <<-EOT
+    ID of an existing VPC to put the nodes in. It must carry an IPv6 CIDR
+    block, from which each node's ENI is delegated a /80 prefix. Set together
+    with subnet_ids. When set, the module creates no VPC, internet gateway,
+    subnet or route table, and leaves the VPC's default security group alone.
+  EOT
+  type        = string
+  default     = null
+}
+
+variable "subnet_ids" {
+  description = <<-EOT
+    IDs of existing subnets in vpc_id, one per node, so the list's length must
+    equal instance_count. Each subnet needs an IPv6 CIDR block, a public IPv4
+    address on launch and a route to an internet gateway; the module checks
+    the IPv6 block at plan and takes the rest as given. Set together with
+    vpc_id.
+  EOT
+  type        = list(string)
+  default     = null
+
+  validation {
+    condition     = (var.vpc_id == null) == (var.subnet_ids == null)
+    error_message = "vpc_id and subnet_ids must both be set (bring your own network) or both be null (the module creates the network)."
+  }
+
+  validation {
+    condition     = var.subnet_ids == null ? true : length(var.subnet_ids) == var.instance_count
+    error_message = "subnet_ids must hold one subnet per node: its length must equal instance_count."
+  }
 }
 
 # Compute
