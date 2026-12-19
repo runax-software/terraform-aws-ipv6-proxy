@@ -24,6 +24,11 @@ internet gateway. On boot each node:
 No SSH access, no local Ansible install, and no provisioners are required — a
 single `tofu apply` / `terraform apply` is all you run.
 
+Or put the nodes in a network you already have: set `vpc_id` and `subnet_ids`
+and the module creates no VPC, internet gateway, subnet or route table, and
+leaves your VPC's default security group alone. Only the per-node security
+group, ENI and instance are its own. See "Bring your own network" below.
+
 ## Usage
 
 ```hcl
@@ -43,6 +48,28 @@ module "ipv6_proxy" {
 ```
 
 Requires the `aws` provider to be configured (region/credentials) by the caller.
+
+### Bring your own network
+
+```hcl
+module "ipv6_proxy" {
+  source = "github.com/runax-software/terraform-aws-ipv6-proxy?ref=v1.2.0"
+
+  # One subnet per node: length(subnet_ids) must equal instance_count.
+  instance_count = 2
+  vpc_id         = aws_vpc.platform.id
+  subnet_ids     = [aws_subnet.public_a.id, aws_subnet.public_b.id]
+
+  existing_key_pair_name = "my-keypair"
+}
+```
+
+The VPC and every subnet must carry an IPv6 CIDR block, because each node's
+ENI is delegated a `/80` prefix from its subnet; a plan fails with a message
+naming the input when one has none. Each subnet also needs a public IPv4
+address on launch and a route to an internet gateway, which the module takes
+as given. Setting only one of `vpc_id` and `subnet_ids`, or a `subnet_ids`
+whose length differs from `instance_count`, fails the plan too.
 
 ## Adding your own provisioning step
 
@@ -83,7 +110,9 @@ extra_vars = {
 | `name_prefix` | `ipv6-proxy` | Prefix for the names/tags of every resource (VPC, IGW, subnet, route table, SG, ENI, instance) |
 | `instance_count` | `1` | Nodes (and per-node subnet/SG/ENI) to create |
 | `existing_key_pair_name` | — (required) | Existing EC2 key pair name |
-| `ipv4_cidr` | `10.10.0.0/16` | VPC IPv4 CIDR (per-node /24s carved from it) |
+| `ipv4_cidr` | `10.10.0.0/16` | VPC IPv4 CIDR (per-node /24s carved from it); ignored with `vpc_id` |
+| `vpc_id` | `null` | Bring your own network: an existing VPC with an IPv6 CIDR block. Set with `subnet_ids`; no VPC, IGW, subnet or route table is created |
+| `subnet_ids` | `null` | Bring your own network: existing subnets in `vpc_id`, one per node, each with an IPv6 CIDR block. Length must equal `instance_count` |
 | `ec2_instance_type` | `t3.micro` | Instance type |
 | `ssh_ingress_cidrs` | `[]` | CIDRs allowed to reach SSH (port 22); IPv4/IPv6 may be mixed. Empty = no SSH rule at all |
 | `proxy_user` / `proxy_pass` | `""` | Proxy auth; both set = `strong`, both empty = none |
@@ -102,6 +131,9 @@ See [`variables.tf`](variables.tf) for the full list.
 
 `vpc_id`, `vpc_ipv6_cidr_block`, `subnet_ids`, `security_group_ids`, `eni_ids`,
 `eni_ipv6_prefixes`, `instance_ids`, `instance_details`.
+
+`vpc_id`, `vpc_ipv6_cidr_block` and `subnet_ids` describe the network the nodes
+are in: the module's own, or the one you brought.
 
 ## Notes
 

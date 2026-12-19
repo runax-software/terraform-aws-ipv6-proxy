@@ -22,6 +22,13 @@ identically.
 - **Everything scales by `var.instance_count`.** Each node gets its own
   `aws_subnet` / `aws_route_table` / `aws_security_group` / `aws_network_interface`
   / `aws_instance` (all `count`-indexed) inside one shared VPC + internet gateway.
+- **Bring your own network is a `count` of 0, not a second code path.** With
+  `vpc_id` and `subnet_ids` set, `local.byo_network` turns the VPC, gateway,
+  default security group, subnet and route table resources off, and
+  `data.aws_vpc.existing` / `data.aws_subnet.existing` read the caller's. Per-node
+  resources reference `local.vpc_id` and `local.subnet_ids`, never `aws_vpc.this`
+  or `aws_subnet.this` directly; keep that indirection. The `moved` blocks in
+  `main.tf` keep v1.1.0 deployments' state at the new indexed addresses.
 - **Provisioning happens via cloud-init, not Terraform provisioners.**
   `cloudinit.tf` ships the whole `ansible/` tree (plus any `extra_roles`) into
   EC2 user-data as gzip+base64, then runs `ansible-playbook -c local site.yml`.
